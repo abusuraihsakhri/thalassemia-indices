@@ -21,8 +21,6 @@ form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:1
 small,.muted,footer{color:#496171;font-size:12px;font-weight:400}
 .field input{display:block;width:100%;min-width:0;font-size:17px;height:42px;border:1px solid #c7d6dc;background:#f6f9fa;margin-top:3px;padding:6px}
 .field input[aria-invalid=true]{border:2px solid #b52840}
-.scope{grid-column:1/-1;display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.3;padding:3px 0}
-.scope input{width:17px;height:17px;margin:1px 0;flex-shrink:0;accent-color:#00685f}
 [type=submit]{grid-column:1/-1;background:#00685f;color:white;height:42px}
 #hint{grid-column:1/-1;margin:0;font-size:12px;color:#496171;line-height:1.3}
 #hint.error{color:#a82036}
@@ -89,9 +87,8 @@ dialog{width:min(95%,680px);padding:9px}dialog p,dialog li{font-size:12px;line-h
 <label class="field">RDW-CV <small>%</small><input id="rdwcv" inputmode="decimal" placeholder="14.5" aria-label="RDW-CV in percent" required></label>
 <label class="field">MCH <small>pg</small><input id="mch" inputmode="decimal" placeholder="22" aria-label="MCH in pg" required></label>
 <label class="field">Hb <small>g/dL</small><input id="hb" inputmode="decimal" placeholder="10.5" aria-label="Hemoglobin in g/dL" required></label>
-<label class="scope"><input type="checkbox" id="scope"><span>Adult, nonpregnant, no red cell transfusion in the past 3 months.</span></label>
 <button type="submit">Calculate indices</button>
-<p id="hint" role="status">Confirm context for interpretation. Without it, values only.</p>
+<p id="hint" role="status">Intended for nonpregnant adults with microcytosis and no red-cell transfusion in the past 3 months.</p>
 </form>
 <section id="results" hidden aria-label="Calculated results">
 <div id="summary" role="status" aria-live="polite"><div class="summary-description"><strong id="summaryTitle"></strong><p id="pattern"></p><p id="summaryText"></p></div><div class="agreement"><div class="agreement-heading">Index agreement · not probability</div><div id="agreementCounts" class="agreement-counts"><div class="agreement-item t"><b id="countT"></b><span>β-trait-like</span></div><div class="agreement-item i"><b id="countI"></b><span>Iron def.-like</span></div><div class="agreement-item u" id="unclassified" hidden><b id="countU"></b><span>Unclassified</span></div></div></div></div>
@@ -149,12 +146,12 @@ function countAgreement(rows){
  for(const r of rows)if(r.status==="t"||r.status==="i")counts[r.status]++;else counts.u++;
  return counts;
 }
-function evaluate(data,scope){
- const applicable=scope===true&&data.mcv<80;
+function evaluate(data){
+ // Clinical applicability is advisory; the numeric microcytosis gate remains.
+ const applicable=data.mcv<80;
  const rows=INDICES.map(x=>({id:x.id,value:x.compute(data),status:applicable&&(x.id!=="linear"||data.rdwcv<17.1)?categorical(x.compute(data),x.threshold,x.direction):"na"}));
  const hasT=rows.some(r=>r.status==="t"),hasI=rows.some(r=>r.status==="i"),hasU=rows.some(r=>r.status==="u");
  const pattern="Pearson (MCV): "+data.mcv+" fL · Bessman (RDW-CV): "+data.rdwcv+"%";
- if(!scope)return {rows,kind:"context",title:"Context not confirmed",pattern,text:"Values only; no disease-pattern interpretation.",next:"Confirm applicability and interpret CBC using clinical context."};
  if(data.mcv>=80)return {rows,kind:"outside",title:data.mcv>100?"Macrocytic range — outside scope":"No microcytosis — outside scope",pattern,text:"Does not exclude iron deficiency or thalassemia.",next:"Evaluate Hb and clinical context; consider iron studies if indicated."};
  const features=pattern;
  const next="Ferritin/iron studies; HbA₂/HbF if indicated.";
@@ -166,7 +163,7 @@ const $=s=>document.querySelector(s),form=$("form"),results=$("#results"),modal=
 const fields=[...form.querySelectorAll(".field input")];
 let activeCase=null,last=null,pages=[],pageIndex=0,temporaryCopy=false;
 const EVIDENCE=[
- ["Clinical use","<p>Adult, nonpregnant, no red-cell transfusion in the last 3 months, MCV &lt;80 fL. Indices are screening patterns only; Hb requires the clinical reference interval. Normal MCV cannot exclude disease. RDW-CV is descriptive, not an independent vote.</p><p>Index agreement counts threshold patterns out of seven; the indices share CBC inputs, so counts are not probabilities or a validated score. Exact cutoffs and N/A are unclassified. Values are compared before rounding.</p>"],
+ ["Clinical use","<p>Intended for nonpregnant adults with MCV &lt;80 fL and no red-cell transfusion in the last 3 months. The calculator does not verify clinical context; indices are screening patterns only; Hb requires the clinical reference interval. Normal MCV cannot exclude disease. RDW-CV is descriptive, not an independent vote.</p><p>Index agreement counts threshold patterns out of seven; the indices share CBC inputs, so counts are not probabilities or a validated score. Exact cutoffs and N/A are unclassified. Values are compared before rounding.</p>"],
  ["Original CBC markers","<p>Pearson (MCV) is a historical low-MCV carrier screening marker, not a cause-specific discriminator. This app uses adult MCV &lt;80 fL for applicability.</p><p>Bessman (RDW-CV) describes red-cell size variation; RDW alone had low discriminatory performance in the 2015 meta-analysis. Neither is counted separately.</p><p><a href='https://doi.org/10.1056/NEJM197302152880706'>Pearson et al. NEJM 1973;288:351–353.</a> · <a href='https://doi.org/10.1182/blood.V53.2.288.288'>Bessman &amp; Feinstein. Blood 1979;53:288–293.</a></p>"],
  ["Next investigations","<p>Review smear and iron studies (ferritin, transferrin saturation; account for inflammation). Consider HbA₂/HbF by HPLC or capillary electrophoresis and genetic testing when indicated. Other causes of microcytosis and coexisting disorders remain possible.</p><p>Do not use this calculator alone to choose treatment. Input limits are software bounds, not reference intervals.</p><p><a href='https://arupconsult.com/content/thalassemias'>ARUP Consult: Thalassemias</a> · <a href='https://arupconsult.com/algorithm/microcytic-anemia-testing-algorithm'>Microcytic anaemia algorithm</a> · <a href='https://pmc.ncbi.nlm.nih.gov/articles/PMC9501618/'>SITE best practices</a></p>"],
  ["Evidence · formulas 1–4","<ol><li><a href='https://doi.org/10.1515/cclm-2015-0179'>Hoffmann et al. CCLM 2015;53:1883–1894.</a> Meta-analysis of 99 studies; RBC, Sirdah and Ehsani performed well relative to other indices.</li><li><a href='https://www.mdpi.com/2075-4418/14/21/2353'>Diagnostic Performance of Red Blood Cell Indices. Diagnostics 2024;14:2353.</a> Table 1.</li><li><a href='https://pubmed.ncbi.nlm.nih.gov/18445163/'>Sirdah et al. Int J Lab Hematol 2008;30:324–330.</a></li><li><a href='https://pubmed.ncbi.nlm.nih.gov/19579993/'>Ehsani et al. Pak J Biol Sci 2009;12:473–475.</a></li></ol>"],
@@ -207,15 +204,15 @@ function displayValue(value,x){
  return String(rounded);
 }
 function showForm(){results.hidden=true;form.hidden=false;$("#edit").hidden=true;$("#copy").hidden=true;$("#examples").hidden=false;last=null}
-function clearValidation(){fields.forEach(f=>f.removeAttribute("aria-invalid"));$("#hint").className="";$("#hint").textContent="Confirm context for interpretation. Without it, values only."}
+function clearValidation(){fields.forEach(f=>f.removeAttribute("aria-invalid"));$("#hint").className="";$("#hint").textContent="Intended for nonpregnant adults with microcytosis and no red-cell transfusion in the past 3 months."}
 form.addEventListener("input",()=>{activeCase=null;clearValidation()});
 $("#reset").onclick=()=>{activeCase=null;form.reset();clearValidation();showForm();fields[0].focus()};
-$("#edit").onclick=()=>{if(activeCase){activeCase=null;$("#scope").checked=false;}showForm();clearValidation();fields[0].focus()};
+$("#edit").onclick=()=>{activeCase=null;showForm();clearValidation();fields[0].focus()};
 $("#references").onclick=()=>openPages(EVIDENCE);
 $("#examples").onclick=()=>openCustom("Published teaching cases",body=>{
  paragraph(body,"Select to calculate. Adult context assumed for teaching; compare with the published finding.");
  const grid=document.createElement("div");grid.className="case-grid";
- CASES.forEach(c=>{const b=document.createElement("button");b.type="button";b.textContent=c.name;const s=document.createElement("small");s.textContent=c.evidence;b.append(s);b.onclick=()=>{fields.forEach(f=>f.value=c[f.id]);$("#scope").checked=true;activeCase=c;modal.close();calculate()};grid.append(b)});body.append(grid);
+ CASES.forEach(c=>{const b=document.createElement("button");b.type="button";b.textContent=c.name;const s=document.createElement("small");s.textContent=c.evidence;b.append(s);b.onclick=()=>{fields.forEach(f=>f.value=c[f.id]);activeCase=c;modal.close();calculate()};grid.append(b)});body.append(grid);
 });
 $("#caseInfo").onclick=()=>{if(activeCase)openCustom("Published case",body=>{
  paragraph(body,activeCase.published+" — "+activeCase.evidence+".");paragraph(body,activeCase.source);
@@ -231,7 +228,7 @@ function calculate(){
   showForm();$("#"+k).focus();return;
  }
  document.activeElement?.blur();
- const outcome=evaluate(data,$("#scope").checked),counts=countAgreement(outcome.rows);last={data,outcome,counts,scope:$("#scope").checked,example:activeCase};
+ const outcome=evaluate(data),counts=countAgreement(outcome.rows);last={data,outcome,counts,example:activeCase};
  $("#countT").textContent=counts.t+"/"+counts.total;$("#countI").textContent=counts.i+"/"+counts.total;$("#countU").textContent=counts.u+"/"+counts.total;
  $("#unclassified").hidden=counts.u===0;$("#agreementCounts").classList.toggle("has-unclassified",counts.u>0);
  $("#summary").className=outcome.kind;$("#summaryTitle").textContent=outcome.title;$("#pattern").textContent=outcome.pattern;$("#summaryText").textContent=outcome.text;$("#nextText").textContent=outcome.next;
@@ -242,9 +239,9 @@ function calculate(){
 form.onsubmit=e=>{e.preventDefault();calculate()};
 function copyText(){
  if(!last)return "";
- const {data,outcome,counts,example,scope}=last;
+ const {data,outcome,counts,example}=last;
  return ["Thalassemia indices — screening only","Hb "+data.hb+" g/dL; RBC "+data.rbc+" ×10¹²/L; MCV "+data.mcv+" fL; MCH "+data.mch+" pg; RDW-CV "+data.rdwcv+"%",
-  "Context: "+(example?"adult context assumed for teaching":scope?"confirmed by user":"not confirmed"),outcome.title,outcome.pattern,outcome.text,
+  "Applicability: intended for nonpregnant adults with microcytosis and no red-cell transfusion in the past 3 months; clinical context not assessed by calculator."+(example?" Adult teaching context assumed.":""),outcome.title,outcome.pattern,outcome.text,
   "Index agreement (not probability): β-trait-like "+counts.t+"/"+counts.total+"; iron-deficiency-like "+counts.i+"/"+counts.total+"; unclassified "+counts.u+"/"+counts.total+".",
   ...outcome.rows.map((r,i)=>INDICES[i].name+": "+displayValue(r.value,INDICES[i])+" ["+LABELS[r.status]+"]"),
   "Next: "+outcome.next,example?"Published case: "+example.published+"; "+example.evidence+"; "+example.url:"",
