@@ -1,373 +1,77 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Thalassemia Indices Calculator</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --bg: #f7f8fa;
-      --surface: #ffffff;
-      --border: #e2e6ec;
-      --text: #1a1f2e;
-      --muted: #6b7280;
-      --accent: #1d4ed8;
-      --accent-light: #eff6ff;
-      --thal: #dc2626;
-      --thal-bg: #fef2f2;
-      --ida: #0369a1;
-      --ida-bg: #f0f9ff;
-      --neutral-bg: #f9fafb;
-      --green: #15803d;
-      --green-bg: #f0fdf4;
-      --radius: 10px;
-      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
-    }
-
-    body {
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 20px 16px 40px;
-    }
-
-    .wrapper {
-      max-width: 560px;
-      margin: 0 auto;
-    }
-
-    header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-
-    header h1 {
-      font-size: 1.5rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text);
-    }
-
-    header .subtitle {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 4px;
-      font-style: italic;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-
-    .card-title {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      margin-bottom: 14px;
-    }
-
-    .input-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .field label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .field .unit-hint {
-      font-size: 0.7rem;
-      color: var(--muted);
-      font-weight: 400;
-    }
-
-    .field input {
-      padding: 9px 11px;
-      border: 1.5px solid var(--border);
-      border-radius: 7px;
-      font-size: 0.95rem;
-      color: var(--text);
-      background: #fff;
-      transition: border-color 0.15s, box-shadow 0.15s;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-
-    .field input::-webkit-outer-spin-button,
-    .field input::-webkit-inner-spin-button { -webkit-appearance: none; }
-
-    .field input:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
-    }
-
-    .field input.error {
-      border-color: #dc2626;
-      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
-    }
-
-    .field .err-msg {
-      font-size: 0.68rem;
-      color: #dc2626;
-      min-height: 14px;
-    }
-
-    .btn {
-      display: block;
-      width: 100%;
-      padding: 12px;
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, transform 0.1s;
-      margin-top: 4px;
-    }
-
-    .btn:hover { background: #1e40af; }
-    .btn:active { transform: scale(0.98); }
-
-    .btn-clear {
-      display: block;
-      width: 100%;
-      padding: 9px;
-      background: transparent;
-      color: var(--muted);
-      border: 1.5px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s, color 0.15s;
-      margin-top: 8px;
-    }
-
-    .btn-clear:hover { background: var(--bg); color: var(--text); }
-
-    #results { display: none; }
-
-    .result-row {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .result-row:last-child { border-bottom: none; }
-
-    .result-name {
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--text);
-      line-height: 1.3;
-    }
-
-    .result-formula {
-      font-size: 0.68rem;
-      color: var(--muted);
-      margin-top: 2px;
-      font-style: italic;
-    }
-
-    .result-value {
-      font-size: 0.95rem;
-      font-weight: 700;
-      text-align: right;
-      white-space: nowrap;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 9px;
-      border-radius: 20px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      white-space: nowrap;
-    }
-
-    .badge.thal {
-      background: var(--thal-bg);
-      color: var(--thal);
-    }
-
-    .badge.ida {
-      background: var(--ida-bg);
-      color: var(--ida);
-    }
-
-    .badge.normal {
-      background: var(--green-bg);
-      color: var(--green);
-    }
-
-    .summary-box {
-      border-radius: 8px;
-      padding: 14px 16px;
-      margin-top: 4px;
-    }
-
-    .summary-box.thal {
-      background: var(--thal-bg);
-      border: 1px solid #fecaca;
-    }
-
-    .summary-box.ida {
-      background: var(--ida-bg);
-      border: 1px solid #bae6fd;
-    }
-
-    .summary-box.inconclusive {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-    }
-
-    .summary-title {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      margin-bottom: 4px;
-    }
-
-    .summary-title.thal { color: var(--thal); }
-    .summary-title.ida { color: var(--ida); }
-    .summary-title.inconclusive { color: #92400e; }
-
-    .summary-text {
-      font-size: 0.82rem;
-      line-height: 1.5;
-      color: var(--text);
-    }
-
-    .score-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .score-label {
-      font-size: 0.7rem;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    .tally-track {
-      flex: 1;
-      height: 8px;
-      background: var(--border);
-      border-radius: 4px;
-      overflow: hidden;
-      position: relative;
-    }
-
-    .tally-fill {
-      height: 100%;
-      border-radius: 4px;
-      transition: width 0.4s ease;
-    }
-
-    .tally-fill.thal { background: var(--thal); }
-    .tally-fill.ida { background: var(--ida); }
-
-    .disclaimer {
-      font-size: 0.7rem;
-      color: var(--muted);
-      text-align: center;
-      margin-top: 12px;
-      line-height: 1.5;
-    }
-
-    @media (max-width: 400px) {
-      .input-grid { grid-template-columns: 1fr; }
-    }
-  </style>
-</head>
-<body>
-<div class="wrapper">
-
-  <header>
-    <h1>Thalassemia Indices</h1>
-  </header>
-
-  <div class="card">
-    <div class="card-title">CBC Parameters</div>
-    <div class="input-grid">
-      <div class="field">
-        <label for="rbc">RBC <span class="unit-hint">(×10¹²/L)</span></label>
-        <input type="number" id="rbc" placeholder="e.g. 5.2" step="0.01" min="0">
-        <span class="err-msg" id="err-rbc"></span>
-      </div>
-      <div class="field">
-        <label for="mcv">MCV <span class="unit-hint">(fL)</span></label>
-        <input type="number" id="mcv" placeholder="e.g. 72" step="0.1" min="0">
-        <span class="err-msg" id="err-mcv"></span>
-      </div>
-      <div class="field">
-        <label for="rdwcv">RDW-CV <span class="unit-hint">(%)</span></label>
-        <input type="number" id="rdwcv" placeholder="e.g. 14.5" step="0.1" min="0">
-        <span class="err-msg" id="err-rdwcv"></span>
-      </div>
-      <div class="field">
-        <label for="mch">MCH <span class="unit-hint">(pg)</span></label>
-        <input type="number" id="mch" placeholder="e.g. 22" step="0.1" min="0">
-        <span class="err-msg" id="err-mch"></span>
-      </div>
-      <div class="field">
-        <label for="hb">Hb <span class="unit-hint">(g/dL)</span></label>
-        <input type="number" id="hb" placeholder="e.g. 10.5" step="0.1" min="0">
-        <span class="err-msg" id="err-hb"></span>
-      </div>
-    </div>
-    <br>
-    <button class="btn" onclick="calculate()">Calculate Indices</button>
-    <button class="btn-clear" onclick="clearAll()">Clear</button>
-  </div>
-
-  <div id="results">
-    <div class="card">
-      <div class="card-title">Index Results</div>
-      <div id="results-list"></div>
-    </div>
-    <div class="card">
-      <div class="card-title">Interpretation</div>
-      <div id="summary"></div>
-      <div class="disclaimer">
-        These indices are screening tools only. Diagnosis requires HbA₂ electrophoresis and clinical correlation.
-      </div>
-    </div>
-  </div>
-
-</div>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>Thalassemia Indices Calculator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf3f4;color:#142e43;font:15px system-ui,sans-serif;display:grid;place-items:center;min-height:100svh}
+main{width:min(100%,480px);padding:10px 14px;background:white;border-radius:18px;box-shadow:0 12px 48px #1032450e}
+header,.tools,.score,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+h1{font-size:clamp(17px,5vw,21px);letter-spacing:-.6px;margin:0}
+h1:before{content:'';display:inline-block;background:#ba3656;width:12px;height:12px;border-radius:0 60% 60%;transform:rotate(45deg);margin:0 9px 1px 3px}
+button,input{font:inherit;color:inherit;border:0;border-radius:9px;background:#edf3f4;min-width:0}
+button{cursor:pointer;font-weight:600;padding:0 10px;height:38px}
+form{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}
+label{grid-column:span 2;font-size:13px;font-weight:650}
+label:nth-child(n+4){grid-column:span 3}
+small,footer,#hint{color:#496171;font-size:12px;font-weight:400}
+input{display:block;width:100%;font-size:17px;height:40px;border:1px solid #c7d6dc;background:#f6f9fa;margin-top:3px;padding:6px}
+input[aria-invalid=true]{border-color:#b52840}
+[type=submit]{grid-column:1/-1;background:#00685f;color:white;height:42px}
+#hint{grid-column:1/-1;text-align:center}
+.score{font-size:14px;color:#00685f;font-weight:700;padding:10px 0}
+.row{width:100%;background:white;border-radius:0;border-top:1px solid #dde6e9;height:clamp(36px,5.8svh,52px);font-size:14px;padding:0;font-variant-numeric:tabular-nums}
+.row span{margin-right:auto}
+.row em{font:600 12px system-ui;width:46px;padding:4px 0;border-radius:6px;background:#eef3f6}
+em.t{color:#006358;background:#d9f4ef}
+em.i,.ida{color:#994013}
+em.i{background:#ffefdf}
+footer{text-align:center;line-height:1.35;padding-top:7px}
+dialog{border:none;border-radius:16px;color:inherit;width:min(90%,340px)}
+dialog::backdrop{background:#10273680}
+#edit{display:none}
+@media(max-width:370px),(max-height:680px){
+main{padding:6px 9px}form{gap:5px;margin:5px 0}input{height:35px}button,[type=submit]{height:36px}
+.row{font-size:13px;height:36px}.score{font-size:13px;padding:6px 0}small{font-size:11px}footer{padding-top:4px;font-size:11px}
+}
+@media(max-height:609px) and (max-width:639px),(max-height:399px){
+main:not(.done) section,.done form{display:none}
+.done #edit{display:inline}
+.row{height:clamp(24px,calc((100svh - 123px)/7),50px)}
+}
+@media(min-width:640px) and (min-height:400px) and (max-height:690px){
+main{width:min(100%,880px);display:grid;grid-template-columns:45% 1fr;gap:0 18px;align-items:center}
+header,footer{grid-column:1/-1}.row{height:clamp(36px,8svh,49px)}
+}
+@media(max-height:399px) and (min-width:480px){
+main{width:min(100%,750px)}#rows{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+.row{height:clamp(32px,calc((100svh - 108px)/4),48px);font-size:12px;gap:3px}
+.row em{width:36px;font-size:11px}
+}
+@media(max-height:309px){
+header,footer{display:none}.done header{display:flex}.done h1{display:none}.done .tools{width:100%}
+button,[type=submit]{height:30px}input{height:31px;margin:0}form{margin:0}
+}
+@media(max-height:309px){form{grid-template-columns:repeat(3,1fr);gap:3px}form label:nth-child(n),form [type=submit]{grid-column:span 1}form [type=submit]{align-self:end;font-size:12px;padding:0}#hint{font-size:11px}}
+@media(max-width:350px){.tools{gap:3px}.tools button{padding:0 7px;font-size:13px}.score{font-size:12px}h1{font-size:16px}}
+</style>
+<main>
+<header><h1>Thalassemia indices</h1><div class="tools"><button id="edit">Edit</button><button id="reset">Clear</button></div></header>
+<form novalidate autocomplete="off">
+<label>RBC <small>10¹²/L</small><input id="rbc" inputmode="decimal" placeholder="5.2"></label>
+<label>MCV <small>fL</small><input id="mcv" inputmode="decimal" placeholder="72"></label>
+<label>RDW-CV <small>%</small><input id="rdwcv" inputmode="decimal" placeholder="14.5"></label>
+<label>MCH <small>pg</small><input id="mch" inputmode="decimal" placeholder="22"></label>
+<label>Hb <small>g/dL</small><input id="hb" inputmode="decimal" placeholder="10.5"></label>
+<button type="submit">Calculate indices</button>
+<div id="hint" role="status">Enter all five values</div>
+</form>
+<section><div class="score" aria-live="polite"><span id="thal">Thalassemia trait —</span><span class="ida" id="ida">Iron deficiency —</span></div>
+<div id="rows"></div></section>
+<footer>Tap an index for its formula and cutoff.<br>Screening only. Counts are not diagnostic probabilities.</footer>
+</main>
+<dialog><strong></strong><p></p><p></p><button autofocus>Close</button></dialog>
 <script>
   const INDICES = [
     {
@@ -441,158 +145,51 @@
       thalCutoff: "> 0 → Thalassemia",
     },
   ];
-
-  function getVal(id) {
-    return parseFloat(document.getElementById(id).value);
-  }
-
-  function validate() {
-    const fields = ['rbc', 'mcv', 'rdwcv', 'mch', 'hb'];
-    let valid = true;
-    fields.forEach(id => {
-      const el = document.getElementById(id);
-      const errEl = document.getElementById('err-' + id);
-      const val = parseFloat(el.value);
-      el.classList.remove('error');
-      errEl.textContent = '';
-      if (el.value === '' || el.value === null) {
-        el.classList.add('error');
-        errEl.textContent = 'Required';
-        valid = false;
-      } else if (isNaN(val) || val <= 0) {
-        el.classList.add('error');
-        errEl.textContent = 'Enter a positive number';
-        valid = false;
-      }
-    });
-
-    // Plausibility checks
-    const checks = [
-      { id: 'rbc', min: 1, max: 10, label: 'RBC' },
-      { id: 'mcv', min: 40, max: 120, label: 'MCV' },
-      { id: 'rdwcv', min: 8, max: 35, label: 'RDW-CV' },
-      { id: 'mch', min: 10, max: 50, label: 'MCH' },
-      { id: 'hb', min: 1, max: 25, label: 'Hb' },
-    ];
-    checks.forEach(({ id, min, max, label }) => {
-      const el = document.getElementById(id);
-      const errEl = document.getElementById('err-' + id);
-      const val = parseFloat(el.value);
-      if (!isNaN(val) && val > 0 && (val < min || val > max)) {
-        el.classList.add('error');
-        errEl.textContent = `Unusual value (expected ${min}–${max})`;
-        valid = false;
-      }
-    });
-
-    return valid;
-  }
-
-  function isThal(index, value) {
-    if (index.direction === 'below') return value < index.threshold;
-    return value > index.threshold;
-  }
-
-  function calculate() {
-    if (!validate()) return;
-
-    const inputs = {
-      rbc: getVal('rbc'),
-      mcv: getVal('mcv'),
-      rdwcv: getVal('rdwcv'),
-      mch: getVal('mch'),
-      hb: getVal('hb'),
-    };
-
-    const list = document.getElementById('results-list');
-    list.innerHTML = '';
-    let thalCount = 0;
-
-    INDICES.forEach(idx => {
-      const val = idx.compute(inputs);
-      const thal = isThal(idx, val);
-      if (thal) thalCount++;
-
-      const formattedVal = Number.isInteger(val) ? val : val.toFixed(2);
-      const displayVal = idx.unit ? `${formattedVal} ${idx.unit}` : formattedVal;
-
-      const row = document.createElement('div');
-      row.className = 'result-row';
-      row.innerHTML = `
-        <div>
-          <div class="result-name">${idx.name}</div>
-          <div class="result-formula">${idx.formula} · Cutoff: ${idx.thalCutoff}</div>
-        </div>
-        <div class="result-value" style="color:${thal ? 'var(--thal)' : 'var(--green)'}">${displayVal}</div>
-        <div>
-          <span class="badge ${thal ? 'thal' : 'ida'}">${thal ? 'Thal' : 'IDA'}</span>
-        </div>
-      `;
-      list.appendChild(row);
-    });
-
-    renderSummary(thalCount);
-    document.getElementById('results').style.display = 'block';
-    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  function renderSummary(thalCount) {
-    const total = INDICES.length;
-    const idaCount = total - thalCount;
-    const thalPct = Math.round((thalCount / total) * 100);
-    const summaryEl = document.getElementById('summary');
-
-    let cls, titleCls, title, text;
-
-    if (thalCount >= 5) {
-      cls = 'thal'; titleCls = 'thal';
-      title = `Likely Thalassemia Trait (${thalCount}/${total} indices positive)`;
-      text = `The majority of indices suggest thalassemia minor/trait. Confirm with HbA₂ electrophoresis (HbA₂ > 3.5% in β-thalassemia trait). Consider iron studies to exclude concurrent iron deficiency.`;
-    } else if (idaCount >= 5) {
-      cls = 'ida'; titleCls = 'ida';
-      title = `Likely Iron Deficiency Anaemia (${idaCount}/${total} indices positive)`;
-      text = `The majority of indices favour IDA over thalassemia trait. Confirm with serum ferritin, serum iron, TIBC, and peripheral smear. Rule out chronic disease anaemia if ferritin is normal or elevated.`;
-    } else {
-      cls = 'inconclusive'; titleCls = 'inconclusive';
-      title = `Inconclusive (${thalCount}/${total} for Thal, ${idaCount}/${total} for IDA)`;
-      text = `The indices are divided. Consider co-existing iron deficiency with thalassemia trait, or other microcytic anaemias (sideroblastic, anaemia of chronic disease). Proceed with HbA₂ electrophoresis and iron studies.`;
-    }
-
-    summaryEl.innerHTML = `
-      <div class="summary-box ${cls}">
-        <div class="summary-title ${titleCls}">${title}</div>
-        <div class="summary-text">${text}</div>
-        <div class="score-bar">
-          <span class="score-label">Thal</span>
-          <div class="tally-track">
-            <div class="tally-fill thal" style="width:${thalPct}%"></div>
-          </div>
-          <span class="score-label">${thalCount}/${total}</span>
-        </div>
-        <div class="score-bar">
-          <span class="score-label">IDA</span>
-          <div class="tally-track">
-            <div class="tally-fill ida" style="width:${100 - thalPct}%"></div>
-          </div>
-          <span class="score-label">${total - thalCount}/${total}</span>
-        </div>
-      </div>
-    `;
-  }
-
-  function clearAll() {
-    ['rbc', 'mcv', 'rdwcv', 'mch', 'hb'].forEach(id => {
-      document.getElementById(id).value = '';
-      document.getElementById(id).classList.remove('error');
-      document.getElementById('err-' + id).textContent = '';
-    });
-    document.getElementById('results').style.display = 'none';
-  }
-
-  // Allow Enter key to submit
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Enter') calculate();
-  });
+const $=s=>document.querySelector(s),main=$('main'),form=$('form'),modal=$('dialog');
+const ranges=[[1,10],[40,120],[8,35],[10,50],[1,25]];
+const fields=[...form.querySelectorAll('input')];
+const names=['Mentzer','RBC count','Bessman','Pearson','Shine & Lal','England–Fraser','Linear discriminant'];
+const rows=INDICES.map((x,i)=>{
+ const b=document.createElement('button');b.className='row';
+ b.innerHTML='<span>'+names[i]+'</span><b>—</b><em>›</em>';
+ b.onclick=()=>{
+ modal.querySelector('strong').textContent=x.name;
+ modal.querySelector('p').textContent=x.formula.replace('×RDW ','×RDW-CV ')+(x.unit?' ('+x.unit+')':'');
+ modal.querySelector('p+p').textContent=x.thalCutoff+' trait';
+ modal.showModal();
+ };
+ $('#rows').append(b);return b;
+});
+$('dialog button').onclick=()=>modal.close();
+function clearResults(){
+ main.classList.remove('done');
+ $('#thal').textContent='Thalassemia trait —';$('#ida').textContent='Iron deficiency —';
+ $('#hint').textContent='Enter all five values';
+ fields.forEach(f=>f.removeAttribute('aria-invalid'));
+ rows.forEach(b=>{b.children[1].textContent='—';b.lastChild.textContent='›';b.lastChild.className=''});
+}
+form.oninput=clearResults;
+$('#reset').onclick=()=>{form.reset();clearResults()};
+$('#edit').onclick=()=>main.classList.remove('done');
+form.onsubmit=e=>{
+ e.preventDefault();document.activeElement.blur();clearResults();
+ const data={};
+ for(const [i,f] of fields.entries()){
+ const v=f.value.trim().replace(',','.'),[lo,hi]=ranges[i];
+ if(!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(v)||+v<lo||+v>hi){
+ f.setAttribute('aria-invalid','true');$('#hint').textContent=f.parentNode.firstChild.textContent+'must be '+lo+'–'+hi;return;
+ }
+ data[f.id]=+v;
+ }
+ let n=0;
+ INDICES.forEach((x,i)=>{
+ const v=x.compute(data),t=x.direction==='below'?v<x.threshold:v>x.threshold,b=rows[i];
+ n+=Number(t);b.children[1].textContent=Number(v.toFixed(2)).toString();
+ b.lastChild.className=t?'t':'i';b.lastChild.textContent=t?'Thal':'IDA';
+ });
+ $('#thal').textContent='Thalassemia trait '+n+'/7';$('#ida').textContent='Iron deficiency '+(7-n)+'/7';
+ $('#hint').textContent='IDA = iron deficiency anaemia';
+ main.classList.add('done');
+};
 </script>
-</body>
 </html>
