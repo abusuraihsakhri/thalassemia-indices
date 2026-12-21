@@ -47,6 +47,7 @@ small,.muted,footer{color:#496171;font-size:12px;font-weight:400}
 .result.t{color:#006358;background:#d9f4ef}
 .result.i{color:#894013;background:#ffefdf}
 .result.u{color:#71470c;background:#fff1d4}
+#inputRecap{font-size:11px;line-height:1.3;color:#496171;margin:4px 0;overflow-wrap:anywhere}
 #next{border-top:1px solid #dde6e9;margin:0;padding:6px 0;font-size:12px;line-height:1.25;color:#334e60}
 #next strong{color:#142e43}
 footer{display:flex;align-items:center;justify-content:space-between;gap:5px;border-top:1px solid #dde6e9;padding-top:6px;line-height:1.2}
@@ -93,10 +94,11 @@ dialog{width:min(95%,680px);padding:9px}dialog p,dialog li{font-size:12px;line-h
 <section id="results" hidden aria-label="Calculated results">
 <div id="summary" role="status" aria-live="polite"><div class="summary-description"><strong id="summaryTitle"></strong><p id="pattern"></p><p id="summaryText"></p></div><div class="agreement"><div class="agreement-heading">Index agreement · not probability</div><div id="agreementCounts" class="agreement-counts"><div class="agreement-item t"><b id="countT"></b><span>β-trait-like</span></div><div class="agreement-item i"><b id="countI"></b><span>Iron def.-like</span></div><div class="agreement-item u" id="unclassified" hidden><b id="countU"></b><span>Unclassified</span></div></div></div></div>
 <button id="caseInfo" type="button" hidden></button>
+<p id="inputRecap"></p>
 <div id="rows"></div>
 <p id="next"><strong>Next:</strong> <span id="nextText"></span></p>
 </section>
-<footer><span>Screening only.<br>Not a diagnosis.</span><div class="footer-actions"><button type="button" id="examples">Cases</button><button type="button" id="copy" hidden>Copy result</button><button type="button" id="references">Evidence</button></div></footer>
+<footer><span>Screening only.<br>Not a diagnosis.<br>Calc rev. 2026-12-21.1</span><div class="footer-actions"><button type="button" id="examples">Cases</button><button type="button" id="copy" hidden>Copy result</button><button type="button" id="references">Evidence</button></div></footer>
 <div id="announce" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
 </main>
 <dialog id="detail" aria-labelledby="detailTitle">
@@ -111,12 +113,13 @@ const INDICES=[
  {id:"sirdah",name:"Sirdah",formula:"MCV − RBC − 3 × Hb",compute:({mcv,rbc,hb})=>mcv-rbc-3*hb,threshold:27,direction:"below",ref:"1, 2, 3"},
  {id:"ehsani",name:"Ehsani",formula:"MCV − 10 × RBC",compute:({mcv,rbc})=>mcv-10*rbc,threshold:15,direction:"below",ref:"1, 2, 4"},
  {id:"shine",name:"Shine & Lal",formula:"MCV² × MCH ÷ 100",compute:({mcv,mch})=>mcv*mcv*mch/100,threshold:1530,direction:"below",ref:"2, 5",note:"May flag iron-deficient samples as β-trait-like; not diagnostic."},
- {id:"england",name:"England–Fraser",formula:"MCV − RBC − 5 × Hb − 3.4",compute:({mcv,rbc,hb})=>mcv-rbc-5*hb-3.4,threshold:0,direction:"below",ref:"1, 2, 6",note:"Original function not applicable in pregnancy."},
+ {id:"england",name:"England–Fraser",formula:"MCV − RBC − 5 × Hb − 3.4",compute:({mcv,rbc,hb})=>mcv-rbc-5*hb-3.4,threshold:0,direction:"below",ref:"1, 2, 6",note:"Variant with the −3.4 intercept (England–Fraser II in reference 2); not applicable in pregnancy."},
  {id:"linear",name:"Das Gupta (DF)",formula:"1.89 × RBC − 0.33 × RDW-CV − 3.28",compute:({rbc,rdwcv})=>1.89*rbc-0.33*rdwcv-3.28,threshold:0,direction:"above",ref:"7, 8",note:"Interpret only when RDW-CV <17.1%, as proposed in the original study; otherwise display value without classification."}
 ];
 const RANGE={rbc:[0.1,15],mcv:[20,200],rdwcv:[5,60],mch:[3,80],hb:[0.1,30]};
 const FIELD_NAMES={rbc:"RBC",mcv:"MCV",rdwcv:"RDW-CV",mch:"MCH",hb:"Hb"};
 const LABELS={t:"β-trait-like",i:"Iron def.-like",u:"At cutoff",na:"N/A"};
+const CALC_REVISION="2026-12-21.1";
 const CASES=[
  {id:"btt1",name:"β-trait · typical",published:"β-thalassemia trait",evidence:"HbA₂ 6.9%; normal iron profile",source:"Bhatt et al. ACCLM, 2017;3:30–34.",url:"https://doi.org/10.3126/acclm.v3i1.17298",rbc:5.8,mcv:62,rdwcv:13.5,mch:22,hb:12.6},
  {id:"btt2",name:"β-trait · raised RDW",published:"β-thalassemia trait",evidence:"HbA₂ 5.1% by electrophoresis",source:"Beta-Thalassemia in Adulthood Previously Suspected as Treatment-Resistant Iron Deficiency Anemia, 2024.",url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC11170228/",rbc:5.41,mcv:65,rdwcv:17.5,mch:21.1,hb:11.4},
@@ -149,7 +152,10 @@ function countAgreement(rows){
 function evaluate(data){
  // Clinical applicability is advisory; the numeric microcytosis gate remains.
  const applicable=data.mcv<80;
- const rows=INDICES.map(x=>({id:x.id,value:x.compute(data),status:applicable&&(x.id!=="linear"||data.rdwcv<17.1)?categorical(x.compute(data),x.threshold,x.direction):"na"}));
+ const rows=INDICES.map(x=>{
+  const value=x.compute(data);
+  return {id:x.id,value,status:applicable&&(x.id!=="linear"||data.rdwcv<17.1)?categorical(value,x.threshold,x.direction):"na"};
+ });
  const hasT=rows.some(r=>r.status==="t"),hasI=rows.some(r=>r.status==="i"),hasU=rows.some(r=>r.status==="u");
  const pattern="Pearson (MCV): "+data.mcv+" fL · Bessman (RDW-CV): "+data.rdwcv+"%";
  if(data.mcv>=80)return {rows,kind:"outside",title:data.mcv>100?"Macrocytic range — outside scope":"No microcytosis — outside scope",pattern,text:"Does not exclude iron deficiency or thalassemia.",next:"Evaluate Hb and clinical context; consider iron studies if indicated."};
@@ -159,11 +165,31 @@ function evaluate(data){
  if(hasU)return {rows,kind:"mixed",title:"Microcytosis · Boundary result",pattern:features,text:"At least one value equals its cutoff.",next};
  return {rows,kind:"micro",title:"Microcytosis · Screening only",pattern:features,text:hasT?"Interpretable indices show β-trait-like patterns.":hasI?"Interpretable indices show iron-deficiency-like patterns.":"No etiologic classification.",next};
 }
+// Format only for display; classification always uses the original numeric result.
+// Normalize insignificant binary floating-point noise before decimal rounding.
+function displayValue(value,x){
+ const normalized=Number(value.toPrecision(14));
+ const status=categorical(value,x.threshold,x.direction);
+ for(let digits=2;digits<=12;digits++){
+  const shown=new Intl.NumberFormat("en-US",{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:digits}).format(normalized);
+  if(status==="u"||categorical(Number(shown),x.threshold,x.direction)===status)return shown;
+ }
+ return String(normalized);
+}
+function calculationDetail(x,data){
+ const values={"MCV":data.mcv,"RBC":data.rbc,"RDW-CV":data.rdwcv,"MCH":data.mch,"Hb":data.hb};
+ const expression=x.id==="rbc"?String(data.rbc):x.formula.replace(/RDW-CV|MCV|MCH|RBC|Hb/g,key=>String(values[key]));
+ const value=Number(x.compute(data).toPrecision(12));
+ return expression+" = "+value;
+}
+function inputSummary(data){
+ return "RBC "+data.rbc+" ×10¹²/L · MCV "+data.mcv+" fL · RDW-CV "+data.rdwcv+"% · MCH "+data.mch+" pg · Hb "+data.hb+" g/dL";
+}
 const $=s=>document.querySelector(s),form=$("form"),results=$("#results"),modal=$("#detail");
 const fields=[...form.querySelectorAll(".field input")];
 let activeCase=null,last=null,pages=[],pageIndex=0,temporaryCopy=false;
 const EVIDENCE=[
- ["Clinical use","<p>Intended for nonpregnant adults with MCV &lt;80 fL and no red-cell transfusion in the last 3 months. The calculator does not verify clinical context; indices are screening patterns only; Hb requires the clinical reference interval. Normal MCV cannot exclude disease. RDW-CV is descriptive, not an independent vote.</p><p>Index agreement counts threshold patterns out of seven; the indices share CBC inputs, so counts are not probabilities or a validated score. Exact cutoffs and N/A are unclassified. Values are compared before rounding.</p>"],
+ ["Clinical use","<p>Intended for nonpregnant adults with MCV &lt;80 fL and no red-cell transfusion in the last 3 months. The calculator does not verify clinical context; indices are screening patterns only; Hb requires the clinical reference interval. Normal MCV cannot exclude disease. RDW-CV is descriptive, not an independent vote.</p><p>Index agreement counts threshold patterns out of seven; the indices share CBC inputs, so counts are not probabilities or a validated score. Exact cutoffs and N/A are unclassified. Values are compared before rounding. Tap each index to see the formula with your actual inputs and a higher-precision result. Displayed precision increases near cutoffs.</p>"],
  ["Original CBC markers","<p>Pearson (MCV) is a historical low-MCV carrier screening marker, not a cause-specific discriminator. This app uses adult MCV &lt;80 fL for applicability.</p><p>Bessman (RDW-CV) describes red-cell size variation; RDW alone had low discriminatory performance in the 2015 meta-analysis. Neither is counted separately.</p><p><a href='https://doi.org/10.1056/NEJM197302152880706'>Pearson et al. NEJM 1973;288:351–353.</a> · <a href='https://doi.org/10.1182/blood.V53.2.288.288'>Bessman &amp; Feinstein. Blood 1979;53:288–293.</a></p>"],
  ["Next investigations","<p>Review smear and iron studies (ferritin, transferrin saturation; account for inflammation). Consider HbA₂/HbF by HPLC or capillary electrophoresis and genetic testing when indicated. Other causes of microcytosis and coexisting disorders remain possible.</p><p>Do not use this calculator alone to choose treatment. Input limits are software bounds, not reference intervals.</p><p><a href='https://arupconsult.com/content/thalassemias'>ARUP Consult: Thalassemias</a> · <a href='https://arupconsult.com/algorithm/microcytic-anemia-testing-algorithm'>Microcytic anaemia algorithm</a> · <a href='https://pmc.ncbi.nlm.nih.gov/articles/PMC9501618/'>SITE best practices</a></p>"],
  ["Evidence · formulas 1–4","<ol><li><a href='https://doi.org/10.1515/cclm-2015-0179'>Hoffmann et al. CCLM 2015;53:1883–1894.</a> Meta-analysis of 99 studies; RBC, Sirdah and Ehsani performed well relative to other indices.</li><li><a href='https://www.mdpi.com/2075-4418/14/21/2353'>Diagnostic Performance of Red Blood Cell Indices. Diagnostics 2024;14:2353.</a> Table 1.</li><li><a href='https://pubmed.ncbi.nlm.nih.gov/18445163/'>Sirdah et al. Int J Lab Hematol 2008;30:324–330.</a></li><li><a href='https://pubmed.ncbi.nlm.nih.gov/19579993/'>Ehsani et al. Pak J Biol Sci 2009;12:473–475.</a></li></ol>"],
@@ -186,6 +212,12 @@ function openCustom(title,build){
 function paragraph(parent,t){const p=document.createElement("p");p.textContent=t;parent.append(p)}
 function showIndex(x){openCustom(x.name,body=>{
  paragraph(body,x.formula);
+ if(last){
+  paragraph(body,"With your inputs: "+calculationDetail(x,last.data));
+  const row=last.outcome.rows.find(r=>r.id===x.id);
+  paragraph(body,"Displayed: "+displayValue(row.value,x)+" · "+LABELS[row.status]+".");
+  if(row.status==="na")paragraph(body,"No screening classification for this result: "+(last.data.mcv>=80?"MCV is outside the microcytosis scope.":"RDW-CV is outside the Das Gupta classification range."));
+ }
  const a=x.direction==="below"?"<":">",b=x.direction==="below"?">":"<";
  paragraph(body,a+" "+x.threshold+": β-trait-like; "+b+" "+x.threshold+": iron-deficiency-like; equality: indeterminate.");
  if(x.note)paragraph(body,x.note);
@@ -198,11 +230,7 @@ const rowButtons=INDICES.map(x=>{
  const badge=document.createElement("span");badge.className="result";badge.textContent="—";
  b.append(name,val,badge);b.onclick=()=>showIndex(x);$("#rows").append(b);return b;
 });
-function displayValue(value,x){
- const rounded=Number(value.toFixed(2));
- if(rounded===x.threshold&&categorical(value,x.threshold,x.direction)!=="u")return (value<x.threshold?"<":">")+x.threshold;
- return String(rounded);
-}
+
 function showForm(){results.hidden=true;form.hidden=false;$("#edit").hidden=true;$("#copy").hidden=true;$("#examples").hidden=false;last=null}
 function clearValidation(){fields.forEach(f=>f.removeAttribute("aria-invalid"));$("#hint").className="";$("#hint").textContent="Intended for nonpregnant adults with microcytosis and no red-cell transfusion in the past 3 months."}
 form.addEventListener("input",()=>{activeCase=null;clearValidation()});
@@ -232,6 +260,7 @@ function calculate(){
  $("#countT").textContent=counts.t+"/"+counts.total;$("#countI").textContent=counts.i+"/"+counts.total;$("#countU").textContent=counts.u+"/"+counts.total;
  $("#unclassified").hidden=counts.u===0;$("#agreementCounts").classList.toggle("has-unclassified",counts.u>0);
  $("#summary").className=outcome.kind;$("#summaryTitle").textContent=outcome.title;$("#pattern").textContent=outcome.pattern;$("#summaryText").textContent=outcome.text;$("#nextText").textContent=outcome.next;
+ $("#inputRecap").textContent=inputSummary(data);
  $("#caseInfo").hidden=!activeCase;if(activeCase)$("#caseInfo").textContent="Published: "+activeCase.published+" · "+activeCase.evidence+" ›";
  outcome.rows.forEach((r,i)=>{const b=rowButtons[i],x=INDICES[i];b.children[1].textContent=displayValue(r.value,x);b.lastChild.className="result "+r.status;b.lastChild.textContent=LABELS[r.status];b.setAttribute("aria-label",x.name+": "+b.children[1].textContent+", "+LABELS[r.status]+". Show formula and limits.")});
  form.hidden=true;results.hidden=false;$("#edit").hidden=false;$("#copy").hidden=false;$("#examples").hidden=true;
@@ -240,10 +269,10 @@ form.onsubmit=e=>{e.preventDefault();calculate()};
 function copyText(){
  if(!last)return "";
  const {data,outcome,counts,example}=last;
- return ["Thalassemia indices — screening only","Hb "+data.hb+" g/dL; RBC "+data.rbc+" ×10¹²/L; MCV "+data.mcv+" fL; MCH "+data.mch+" pg; RDW-CV "+data.rdwcv+"%",
+ return ["Thalassemia indices — screening only · calculation revision "+CALC_REVISION,inputSummary(data),
   "Applicability: intended for nonpregnant adults with microcytosis and no red-cell transfusion in the past 3 months; clinical context not assessed by calculator."+(example?" Adult teaching context assumed.":""),outcome.title,outcome.pattern,outcome.text,
   "Index agreement (not probability): β-trait-like "+counts.t+"/"+counts.total+"; iron-deficiency-like "+counts.i+"/"+counts.total+"; unclassified "+counts.u+"/"+counts.total+".",
-  ...outcome.rows.map((r,i)=>INDICES[i].name+": "+displayValue(r.value,INDICES[i])+" ["+LABELS[r.status]+"]"),
+  ...outcome.rows.map((r,i)=>INDICES[i].name+": "+displayValue(r.value,INDICES[i])+" ["+LABELS[r.status]+"]; "+calculationDetail(INDICES[i],data)),
   "Next: "+outcome.next,example?"Published case: "+example.published+"; "+example.evidence+"; "+example.url:"",
   "Educational screening only; not a diagnosis."].filter(Boolean).join("\n");
 }
